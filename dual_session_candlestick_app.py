@@ -170,15 +170,14 @@ for d in dates:
     else:
         t_lines.append("<b>🌙 AFTER-HOURS:</b> No Extended Session Data")
         
-    t_lines.append("──────────────────────────────────")
-    
-    # 3. Overall Day Summary
-    day_high = float(day_df["High"].max())
-    day_low = float(day_df["Low"].min())
-    day_spread = day_high - day_low
-    t_lines.append(f"<b>📊 COMBINED SESSION TOTALS</b>")
-    t_lines.append(f"  • Session High: <b>${day_high:,.2f}</b> | Session Low: <b>${day_low:,.2f}</b>")
-    t_lines.append(f"  • Max Intraday Spread: <b>${day_spread:,.2f}</b>")
+    # --- 3. Overall Day Summary (Remarked Out per User Request) ---
+    # t_lines.append("──────────────────────────────────")
+    # day_high = float(day_df["High"].max())
+    # day_low = float(day_df["Low"].min())
+    # day_spread = day_high - day_low
+    # t_lines.append(f"<b>📊 COMBINED SESSION TOTALS</b>")
+    # t_lines.append(f"  • Session High: <b>${day_high:,.2f}</b> | Session Low: <b>${day_low:,.2f}</b>")
+    # t_lines.append(f"  • Max Intraday Spread: <b>${day_spread:,.2f}</b>")
     
     hover_texts.append("<br>".join(t_lines))
 
@@ -301,8 +300,7 @@ fig.update_layout(
     margin=dict(l=50, r=40, t=60, b=80),
     paper_bgcolor=bg_color,
     plot_bgcolor=bg_color,
-    font=dict(color=text_color),
-    hovermode="x unified"
+    font=dict(color=text_color)
 )
 
 # Apply explicit Y-axis ranges
