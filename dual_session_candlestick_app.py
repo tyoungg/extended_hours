@@ -50,6 +50,8 @@ if theme_mode == "Dark Mode":
     bg_color = "#111b27"
     grid_color = "rgba(255, 255, 255, 0.1)"
     text_color = "#ffffff"
+    hover_bg = "#1e293b"
+    hover_border = "#38bdf8"
     # RTH Colors (Background Layer)
     rth_bull_fill = "rgba(38, 166, 154, 0.45)"
     rth_bull_line = "#26a69a"
@@ -63,6 +65,8 @@ else:
     bg_color = "#ffffff"
     grid_color = "rgba(0, 0, 0, 0.1)"
     text_color = "#1f2937"
+    hover_bg = "#f8fafc"
+    hover_border = "#0284c7"
     # RTH Colors (Background Layer)
     rth_bull_fill = "rgba(14, 159, 110, 0.35)"
     rth_bull_line = "#0e9f6e"
@@ -115,6 +119,68 @@ overall_low = float(df["Low"].min())
 overall_high = float(df["High"].max())
 y_padding = (overall_high - overall_low) * 0.05
 y_range = [overall_low - y_padding, overall_high + y_padding]
+
+
+# --- Build Rich Session Tooltips ---
+hover_texts = []
+for d in dates:
+    day_df = df[df["Session_Date"] == d]
+    rth_df = day_df[day_df["Is_RTH"]]
+    ext_df = day_df[~day_df["Is_RTH"]]
+    
+    t_lines = [f"<b style='font-size:14px;'>📅 Date: {d}</b>"]
+    
+    # 1. RTH Details
+    if not rth_df.empty:
+        r_open = float(rth_df["Open"].iloc[0])
+        r_close = float(rth_df["Close"].iloc[-1])
+        r_high = float(rth_df["High"].max())
+        r_low = float(rth_df["Low"].min())
+        r_change = r_close - r_open
+        r_pct = (r_change / r_open * 100) if r_open != 0 else 0
+        r_color = "#26a69a" if r_change >= 0 else "#ef5350"
+        r_sign = "+" if r_change >= 0 else ""
+        r_badge = "🟢 BULLISH" if r_change >= 0 else "🔴 BEARISH"
+        
+        t_lines.append(f"<b style='color:{r_color};'>☀️ REGULAR HOURS (09:30 - 16:00 ET)</b> [{r_badge}]")
+        t_lines.append(f"  • Open: <b>${r_open:,.2f}</b> | Close: <b>${r_close:,.2f}</b>")
+        t_lines.append(f"  • High: <b>${r_high:,.2f}</b> | Low: <b>${r_low:,.2f}</b>")
+        t_lines.append(f"  • RTH Return: <b style='color:{r_color};'>{r_sign}${r_change:,.2f} ({r_sign}{r_pct:.2f}%)</b>")
+    else:
+        t_lines.append("<b>☀️ REGULAR HOURS:</b> No Daytime Session Data")
+        
+    t_lines.append("──────────────────────────────────")
+    
+    # 2. After-Hours / Overnight Details
+    if not ext_df.empty:
+        e_open = float(ext_df["Open"].iloc[0])
+        e_close = float(ext_df["Close"].iloc[-1])
+        e_high = float(ext_df["High"].max())
+        e_low = float(ext_df["Low"].min())
+        e_change = e_close - e_open
+        e_pct = (e_change / e_open * 100) if e_open != 0 else 0
+        e_color = "#38bdf8" if e_change >= 0 else "#f43f5e"
+        e_sign = "+" if e_change >= 0 else ""
+        e_badge = "📈 BULLISH" if e_change >= 0 else "📉 BEARISH"
+        
+        t_lines.append(f"<b style='color:{e_color};'>🌙 AFTER-HOURS / OVERNIGHT (16:00 - 09:30 ET)</b> [{e_badge}]")
+        t_lines.append(f"  • Open: <b>${e_open:,.2f}</b> | Close: <b>${e_close:,.2f}</b>")
+        t_lines.append(f"  • High: <b>${e_high:,.2f}</b> | Low: <b>${e_low:,.2f}</b>")
+        t_lines.append(f"  • EXT Return: <b style='color:{e_color};'>{e_sign}${e_change:,.2f} ({e_sign}{e_pct:.2f}%)</b>")
+    else:
+        t_lines.append("<b>🌙 AFTER-HOURS:</b> No Extended Session Data")
+        
+    t_lines.append("──────────────────────────────────")
+    
+    # 3. Overall Day Summary
+    day_high = float(day_df["High"].max())
+    day_low = float(day_df["Low"].min())
+    day_spread = day_high - day_low
+    t_lines.append(f"<b>📊 COMBINED SESSION TOTALS</b>")
+    t_lines.append(f"  • Session High: <b>${day_high:,.2f}</b> | Session Low: <b>${day_low:,.2f}</b>")
+    t_lines.append(f"  • Max Intraday Spread: <b>${day_spread:,.2f}</b>")
+    
+    hover_texts.append("<br>".join(t_lines))
 
 
 # --- Figure Construction ---
@@ -190,39 +256,63 @@ for i, d in enumerate(dates):
                       fillcolor=ext_fill, line=dict(color=ext_line, width=2, dash="dash"),
                       row=comp_row, col=1)
 
-# Invisible scatter trace to establish hover tooltips and anchor subplot bounds
+# Rich Hover Trace across composite panel
 fig.add_trace(go.Scatter(
     x=list(range(len(dates))),
     y=daily_agg["High"],
     mode="markers",
-    marker=dict(opacity=0),
-    text=[f"Date: {d}<br>Session High: ${h:,.2f}<br>Session Low: ${l:,.2f}"
-          for d, h, l in zip(daily_agg["Session_Date"], daily_agg["High"], daily_agg["Low"])],
+    marker=dict(size=14, opacity=0),
+    text=hover_texts,
     hoverinfo="text",
+    hoverlabel=dict(
+        bgcolor=hover_bg,
+        bordercolor=hover_border,
+        font=dict(size=12, family="monospace", color=text_color),
+        align="left"
+    ),
     showlegend=False
 ), row=comp_row, col=1)
+
+# If dual panel, also add hover text to top panel for seamless hover experience
+if is_dual:
+    fig.add_trace(go.Scatter(
+        x=list(range(len(dates))),
+        y=daily_agg["High"],
+        mode="markers",
+        marker=dict(size=14, opacity=0),
+        text=hover_texts,
+        hoverinfo="text",
+        hoverlabel=dict(
+            bgcolor=hover_bg,
+            bordercolor=hover_border,
+            font=dict(size=12, family="monospace", color=text_color),
+            align="left"
+        ),
+        showlegend=False
+    ), row=1, col=1)
 
 
 # --- Layout & Axis Formatting ---
 fig.update_layout(
     template=plotly_template,
-    height=750 if is_dual else 550,
+    height=780 if is_dual else 580,
     showlegend=False,
-    xaxis_rangeslider_visible=False,  # Prevents rangeslider from overlapping bottom panel
+    xaxis_rangeslider_visible=False,
     margin=dict(l=50, r=40, t=60, b=80),
     paper_bgcolor=bg_color,
     plot_bgcolor=bg_color,
-    font=dict(color=text_color)
+    font=dict(color=text_color),
+    hovermode="x unified"
 )
 
-# Apply explicit Y-axis ranges to prevent shape overflow
+# Apply explicit Y-axis ranges
 if is_dual:
     fig.update_yaxes(title_text="Price (USD)", range=y_range, showgrid=True, gridcolor=grid_color, row=1, col=1)
     fig.update_yaxes(title_text="Price (USD)", range=y_range, showgrid=True, gridcolor=grid_color, row=2, col=1)
 else:
     fig.update_yaxes(title_text="Price (USD)", range=y_range, showgrid=True, gridcolor=grid_color, row=1, col=1)
 
-# Apply explicit X-axis date tick formatting to bottom subplot
+# Apply explicit X-axis date tick formatting
 fig.update_xaxes(
     tickmode="array",
     tickvals=list(range(len(dates))),
@@ -239,7 +329,7 @@ fig.update_xaxes(
 # Display chart in Streamlit
 st.plotly_chart(fig, use_container_width=True)
 
-# --- Legend Guide (Matching Reference Image) ---
+# --- Legend Guide ---
 with st.expander("ℹ️ How to Read the Dual-Layer Candlestick Chart", expanded=True):
     col1, col2 = st.columns(2)
     with col1:
