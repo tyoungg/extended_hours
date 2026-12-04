@@ -7,8 +7,23 @@ from plotly.subplots import make_subplots
 # Page configuration
 st.set_page_config(page_title="Dual Session Candlestick Indicator", layout="wide")
 
-st.title("Dual-Layer Composite Candlestick Indicator")
-st.caption("Visualizing Regular Trading Hours (RTH) vs. After-Hours / Overnight Sessions")
+# --- Top Header & Theme Switch ---
+col_title, col_toggle = st.columns([3.5, 1], vertical_alignment="center")
+
+with col_toggle:
+    theme_choice = st.radio(
+        "Select Theme",
+        options=["🌙 Dark", "☀️ Light"],
+        index=0,
+        horizontal=True,
+        label_visibility="collapsed"
+    )
+    theme_mode = "Dark Mode" if "🌙" in theme_choice else "Light Mode"
+
+with col_title:
+    st.title("Dual-Layer Composite Candlestick Indicator")
+    st.caption("Visualizing Regular Trading Hours (RTH) vs. After-Hours / Overnight Sessions")
+
 
 # --- Sidebar Controls ---
 st.sidebar.header("Chart Settings")
@@ -25,10 +40,7 @@ else:
 # 2. Lookback Days
 days = st.sidebar.slider("Lookback Days", min_value=5, max_value=60, value=20)
 
-# 3. Theme Toggle (Light / Dark Mode)
-theme_mode = st.sidebar.radio("Theme Mode", ["Dark Mode", "Light Mode"], index=0)
-
-# 4. View Mode (Dual Panel vs Composite Only)
+# 3. View Mode (Dual Panel vs Composite Only)
 chart_layout = st.sidebar.radio("Chart Layout", ["Dual Panel (Standard + Composite)", "Composite Only"], index=0)
 
 
